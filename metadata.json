@@ -1,0 +1,6 @@
+{
+  "name": "Sovereign Shell",
+  "description": "Локальный и удалённый AI-терминал для Termux и PC Agent с менеджером GGUF-моделей и голосовым вводом.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
