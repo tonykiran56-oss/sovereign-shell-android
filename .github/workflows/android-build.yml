@@ -1,0 +1,74 @@
+name: Android Debug Build v4.0
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Accept Android SDK licenses and install NDK & CMake
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "cmake;3.22.1" "ndk;27.0.12077973"
+
+      - name: Fetch llama.cpp for JNI build
+        run: |
+          if [ ! -f app/src/main/cpp/third_party/llama.cpp/CMakeLists.txt ]; then
+            mkdir -p app/src/main/cpp/third_party
+            git clone --depth 1 https://github.com/ggml-org/llama.cpp.git app/src/main/cpp/third_party/llama.cpp
+          fi
+
+      - name: Fetch ONNX Runtime native SDK for Piper JNI
+        run: |
+          if [ ! -f app/src/main/cpp/third_party/onnxruntime/include/onnxruntime_cxx_api.h ]; then
+            mkdir -p /tmp/ort
+            curl -fsSL -o /tmp/ort/ort.aar "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
+            unzip -q /tmp/ort/ort.aar -d /tmp/ort/unpacked
+            mkdir -p app/src/main/cpp/third_party/onnxruntime/include app/src/main/cpp/third_party/onnxruntime/jni
+            cp -r /tmp/ort/unpacked/headers/* app/src/main/cpp/third_party/onnxruntime/include/
+            cp -r /tmp/ort/unpacked/jni/* app/src/main/cpp/third_party/onnxruntime/jni/
+          fi
+
+      - name: Generate debug.keystore if missing
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK v4.0
+        run: gradle assembleDebug
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sovereign-shell-v4.0-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
