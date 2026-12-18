@@ -21,11 +21,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK, NDK, and CMake
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK and CMake 3.22.1
-        run: sdkmanager "cmake;3.22.1" "ndk;27.0.12077973"
+      - name: Accept Android SDK licenses and install NDK & CMake
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "cmake;3.22.1" "ndk;27.0.12077973"
 
       - name: Fetch llama.cpp for JNI build
         run: |
