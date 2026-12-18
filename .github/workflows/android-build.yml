@@ -2,7 +2,7 @@ name: Android Debug Build v3.0
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, v3  ]
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
