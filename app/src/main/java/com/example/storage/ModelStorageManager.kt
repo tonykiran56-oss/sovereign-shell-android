@@ -133,14 +133,13 @@ class ModelStorageManager(private val context: Context) {
                 // Remove pre-existing file with same display name so SAF doesn't create " (1).gguf"
                 deleteIfExists(treeUri, treeDocId, model.fileName)
 
-                createdDocUri = DocumentsContract.createDocument(
+                val targetUri = DocumentsContract.createDocument(
                     context.contentResolver,
                     parentDocUri,
                     "application/octet-stream",
                     model.fileName
                 ) ?: throw IllegalStateException("Не удалось создать файл в выбранной папке SAF")
-
-                val targetUri = createdDocUri!!
+                createdDocUri = targetUri
                 val buffer = ByteArray(64 * 1024)
                 var bytesReadTotal = 0L
                 var lastUpdateMs = 0L
