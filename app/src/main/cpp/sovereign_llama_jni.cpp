@@ -165,7 +165,9 @@ Java_com_example_nativebridge_NativeLlamaBridge_nativeLoadModel(
     cleanup_loaded_model();
 
     llama_model_params model_params = llama_model_default_params();
+#if defined(SOVEREIGN_LLAMA_HAS_USE_MMAP) && SOVEREIGN_LLAMA_HAS_USE_MMAP
     model_params.use_mmap = true;
+#endif
 #if SOVEREIGN_LLAMA_NEW_MODEL_LOAD
     g_model = llama_model_load_from_file(modelPath.c_str(), model_params);
 #else
@@ -292,7 +294,7 @@ Java_com_example_nativebridge_NativeLlamaBridge_nativeGenerate(
 
     llama_sampler_chain_params sparams = llama_sampler_chain_default_params();
     llama_sampler* smpl = llama_sampler_chain_init(sparams);
-#if defined(SOVEREIGN_LLAMA_OLD_PENALTIES_API) && SOVEREIGN_LLAMA_OLD_PENALTIES_API
+#if defined(SOVEREIGN_LLAMA_PENALTIES_API) && SOVEREIGN_LLAMA_PENALTIES_API == 9
     llama_sampler_chain_add(smpl, llama_sampler_init_penalties(
             llama_n_vocab(g_model),
             llama_token_eos(g_model),
@@ -303,6 +305,17 @@ Java_com_example_nativebridge_NativeLlamaBridge_nativeGenerate(
             0.0f,
             false,
             false));
+#elif defined(SOVEREIGN_LLAMA_PENALTIES_API) && SOVEREIGN_LLAMA_PENALTIES_API == 5
+    llama_sampler_chain_add(smpl, llama_sampler_init_penalties(
+#if SOVEREIGN_LLAMA_NEW_VOCAB_API
+            llama_vocab_n_tokens(vocab),
+#else
+            llama_n_vocab(g_model),
+#endif
+            64,
+            1.1f,
+            0.0f,
+            0.0f));
 #else
     llama_sampler_chain_add(smpl, llama_sampler_init_penalties(64, 1.1f, 0.0f, 0.0f));
 #endif
