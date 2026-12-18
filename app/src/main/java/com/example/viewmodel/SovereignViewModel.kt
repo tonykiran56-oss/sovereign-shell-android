@@ -109,7 +109,7 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
     private fun initTts() {
         tts = TextToSpeech(getApplication()) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val ruResult = tts?.setLanguage(Locale("ru", "RU"))
+                val ruResult = tts?.setLanguage(Locale.forLanguageTag("ru-RU"))
                 if (ruResult == TextToSpeech.LANG_MISSING_DATA ||
                     ruResult == TextToSpeech.LANG_NOT_SUPPORTED
                 ) {
