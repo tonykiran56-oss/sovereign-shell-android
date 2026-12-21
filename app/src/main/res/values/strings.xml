@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Sovereign Shell</string>
+    <string name="shell_title">SOVEREIGN SHELL v10.5</string>
+    <string name="tab_chat">Chat</string>
+    <string name="tab_models">Models</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_memory">Memory</string>
+    <string name="input_hint">Введите команду или вопрос...</string>
+    <string name="console_log">CONSOLE LOG</string>
+    <string name="tts_label">TTS</string>
+    <string name="choose_folder">Выбрать папку</string>
+    <string name="download_model">Скачать</string>
+    <string name="activate_model">Активировать</string>
+    <string name="active_badge">Активна</string>
+    <string name="send_cd">Отправить</string>
+    <string name="mic_cd">Голосовой ввод</string>
+    <string name="clear_console_cd">Очистить консоль</string>
+</resources>
