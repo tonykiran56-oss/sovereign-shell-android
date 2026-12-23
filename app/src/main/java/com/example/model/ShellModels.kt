@@ -63,7 +63,8 @@ data class AttachedFile(
     val truncated: Boolean,
     val parsedViaPc: Boolean = false,
     val estimatedTokens: Int = 0,
-    val contextPercent: Int = 0
+    val contextPercent: Int = 0,
+    val trimmedForNCtx: Boolean = false
 )
 
 data class RagDocumentSummary(

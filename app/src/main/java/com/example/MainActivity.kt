@@ -416,7 +416,8 @@ fun SovereignShellApp(
                 telemetry = deviceTelemetry,
                 contextUsedTokens = uiState.contextUsedTokens,
                 contextMaxTokens = uiState.contextMaxTokens,
-                isPcBackend = uiState.settings.targetBackend == TargetBackend.PC_AGENT
+                isPcBackend = uiState.settings.targetBackend == TargetBackend.PC_AGENT,
+                onClearHistory = { viewModel.clearChat() }
             )
             Spacer(modifier = Modifier.height(2.dp))
 

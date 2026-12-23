@@ -4,12 +4,26 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
+ * Context pressure stage triggered before assembling a prompt (v10.9):
+ *  - NORMAL (<75%): standard priority budget
+ *  - SOFT_TRIM_75 (75–89%): RAG capped to 2 best BM25 chunks, history capped to 1 last pair
+ *  - CORE_PROTECT_90 (90–99%): dialog history temporarily excluded to protect System/AGENTS
+ *  - HARD_CAP_100 (>=100%): System/AGENTS untouched; attached file tail trimmed strictly to n_ctx - reserved
+ */
+enum class OverflowStage {
+    NORMAL,
+    SOFT_TRIM_75,
+    CORE_PROTECT_90,
+    HARD_CAP_100
+}
+
+/**
  * Result of dynamic context window budgeting for local llama.cpp / Termux LLM prompts.
  * Strict priority order:
  *  1. System Prompt + active AGENTS.md (100% guaranteed)
- *  2. RAG chunks from memory.db (up to 25% of post-system remainder)
- *  3. Recent conversation history — last 2 messages (up to 20% of post-system remainder)
- *  4. Active attached file (all remaining tokens after P1–P3)
+ *  2. RAG chunks from memory.db (up to 25% of post-system remainder; max 2 at >=75%)
+ *  3. Recent conversation history (up to 20% of remainder; 1 pair at >=75%; dropped at >=90%)
+ *  4. Active attached file (remaining tokens after P1–P3; hard-capped at n_ctx - reserved)
  */
 data class ContextBudgetResult(
     val nCtx: Int,
@@ -24,7 +38,9 @@ data class ContextBudgetResult(
     val systemTokens: Int,
     val ragTokens: Int,
     val historyTokens: Int,
-    val fileTokens: Int
+    val fileTokens: Int,
+    val overflowStage: OverflowStage = OverflowStage.NORMAL,
+    val trimmedForNCtx: Boolean = false
 ) {
     val usedTokens: Int
         get() = systemTokens + ragTokens + historyTokens + fileTokens
@@ -108,9 +124,16 @@ object ContextBudgetManager {
         return normalized.substring(0, cutIndex).trimEnd() to true
     }
 
+    const val SOFT_TRIM_PERCENT = 75
+    const val CORE_PROTECT_PERCENT = 90
+    const val HARD_CAP_PERCENT = 100
+    const val DEFAULT_MAX_RAG_CHUNKS = 5
+    const val SOFT_TRIM_MAX_RAG_CHUNKS = 2
+
     /**
-     * Allocates prompt context tokens across System/AGENTS, RAG, recent History, and Active File.
-     * System Prompt + AGENTS.md always receive 100% priority and are never dropped for lower tiers.
+     * Allocates prompt context tokens across System/AGENTS, RAG, recent History, and Active File
+     * with automatic 3-stage overflow recovery (75% / 90% / 100%).
+     * System Prompt + AGENTS.md always receive 100% priority and are never truncated.
      */
     fun allocate(
         nCtx: Int,
@@ -125,19 +148,49 @@ object ContextBudgetManager {
         val safeReserved = reservedOutputTokens.coerceIn(128, safeCtx / 2)
         val available = (safeCtx - safeReserved).coerceAtLeast(256)
 
-        // Priority 1 (100%): System Prompt + active AGENTS.md
+        // Priority 1 (100%): System Prompt + active AGENTS.md (NEVER truncated)
         val cleanSystem = systemPrompt.trim()
         val cleanAgents = agentsMdRules.trim()
         val sysTokens = estimateTokens(cleanSystem) + estimateTokens(cleanAgents)
 
+        val validHistory = historyEntries
+            .filter { !it.isError && it.content.isNotBlank() && (it.role == "user" || it.role == "assistant") }
+
+        val rawRagTokens = ragEntries.take(DEFAULT_MAX_RAG_CHUNKS)
+            .sumOf { estimateTokens(it.content.trim()) + 4 }
+        val rawHistoryTokens = validHistory.takeLast(4)
+            .sumOf { estimateTokens(it.content) + 6 }
+        val rawFileTokens = if (attachedFileText.isBlank()) 0 else estimateTokens(attachedFileText)
+        val projectedTotal = sysTokens + rawRagTokens + rawHistoryTokens + rawFileTokens
+        val projectedPercent = (projectedTotal * 100f) / available.coerceAtLeast(1)
+
+        val overflowStage = when {
+            projectedTotal > available || projectedPercent >= HARD_CAP_PERCENT -> OverflowStage.HARD_CAP_100
+            projectedPercent >= CORE_PROTECT_PERCENT -> OverflowStage.CORE_PROTECT_90
+            projectedPercent >= SOFT_TRIM_PERCENT -> OverflowStage.SOFT_TRIM_75
+            else -> OverflowStage.NORMAL
+        }
+
         val postSystem = (available - sysTokens).coerceAtLeast(0)
 
+        // Stage-aware limits for RAG and History
+        val maxRagCount = when (overflowStage) {
+            OverflowStage.NORMAL -> DEFAULT_MAX_RAG_CHUNKS
+            OverflowStage.SOFT_TRIM_75 -> SOFT_TRIM_MAX_RAG_CHUNKS
+            OverflowStage.CORE_PROTECT_90, OverflowStage.HARD_CAP_100 -> 0
+        }
+        val maxHistoryMessages = when (overflowStage) {
+            OverflowStage.NORMAL -> 4 // up to 2 pairs
+            OverflowStage.SOFT_TRIM_75 -> 2 // 1 last pair
+            OverflowStage.CORE_PROTECT_90, OverflowStage.HARD_CAP_100 -> 0 // protect core
+        }
+
         // Priority 2 (up to 25% of post-system remainder): RAG chunks from memory.db
-        val ragBudget = (postSystem * RAG_REMAINDER_SHARE).toInt()
+        val ragBudget = if (maxRagCount > 0) (postSystem * RAG_REMAINDER_SHARE).toInt() else 0
         val chosenRag = mutableListOf<MemoryEntry>()
         var ragTokens = 0
-        if (ragBudget >= 16) {
-            for (entry in ragEntries) {
+        if (ragBudget >= 16 && maxRagCount > 0) {
+            for (entry in ragEntries.take(maxRagCount)) {
                 val content = entry.content.trim()
                 if (content.isEmpty()) continue
                 val t = estimateTokens(content) + 4 // bullet overhead
@@ -158,15 +211,13 @@ object ContextBudgetManager {
             }
         }
 
-        // Priority 3 (up to 20% of post-system remainder): last 2 messages of history
-        val historyBudget = (postSystem * HISTORY_REMAINDER_SHARE).toInt()
-        val recentTwo = historyEntries
-            .filter { !it.isError && it.content.isNotBlank() && (it.role == "user" || it.role == "assistant") }
-            .takeLast(2)
+        // Priority 3 (up to 20% of post-system remainder): recent history (1 pair at >=75%, excluded at >=90%)
+        val historyBudget = if (maxHistoryMessages > 0) (postSystem * HISTORY_REMAINDER_SHARE).toInt() else 0
+        val recentSlice = if (maxHistoryMessages > 0) validHistory.takeLast(maxHistoryMessages) else emptyList()
         val chosenHistory = mutableListOf<ChatMessage>()
         var historyTokens = 0
-        if (historyBudget >= 16) {
-            for (msg in recentTwo.asReversed()) {
+        if (historyBudget >= 16 && recentSlice.isNotEmpty()) {
+            for (msg in recentSlice.asReversed()) {
                 val t = estimateTokens(msg.content) + 6 // role wrapper overhead
                 if (historyTokens + t <= historyBudget) {
                     chosenHistory.add(0, msg)
@@ -185,7 +236,7 @@ object ContextBudgetManager {
             }
         }
 
-        // Priority 4 (all remaining buffer): Active attached file (📎)
+        // Priority 4 (all remaining buffer up to n_ctx - reservedOutputTokens): Active attached file (📎)
         val fileBudget = (available - sysTokens - ragTokens - historyTokens).coerceAtLeast(0)
         val (finalFileText, fileTruncated) = if (attachedFileText.isBlank()) {
             "" to false
@@ -193,6 +244,7 @@ object ContextBudgetManager {
             trimToTokenBudget(attachedFileText, fileBudget)
         }
         val fileTokens = if (finalFileText.isNotEmpty()) estimateTokens(finalFileText) else 0
+        val trimmedForNCtx = fileTruncated && (overflowStage == OverflowStage.HARD_CAP_100 || rawFileTokens > fileBudget)
 
         return ContextBudgetResult(
             nCtx = safeCtx,
@@ -207,7 +259,9 @@ object ContextBudgetManager {
             systemTokens = sysTokens,
             ragTokens = ragTokens,
             historyTokens = historyTokens,
-            fileTokens = fileTokens
+            fileTokens = fileTokens,
+            overflowStage = overflowStage,
+            trimmedForNCtx = trimmedForNCtx
         )
     }
 

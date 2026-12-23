@@ -80,6 +80,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -886,8 +888,6 @@ fun ChatScreen(
                     onValueChange = { inputValue = it },
                     inputShape = inputShape,
                     isImeVisible = isImeVisible,
-                    isConsoleCollapsed = false,
-                    onExpandConsole = { isConsoleCollapsed = false },
                     attachedImage = uiState.attachedImage,
                     attachedFile = uiState.attachedFile,
                     selectedMode = uiState.selectedMode,
@@ -898,6 +898,7 @@ fun ChatScreen(
                     onStop = onStopGeneration,
                     onAttachFile = launchDocumentPicker,
                     onAttachPhoto = launchGalleryPicker,
+                    onAttachCamera = launchCameraCapture,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
                 )
             }
@@ -932,17 +933,12 @@ fun ChatScreen(
                     isConsoleCollapsed = false
                 }
             )
-            // Standalone Input Bar in collapsed mode with left Expand Console button (▲)
+            // Standalone Input Bar in collapsed Spatial HUD mode (clean '>' prefix + unified attach menu)
             TerminalInputBar(
                 inputValue = inputValue,
                 onValueChange = { inputValue = it },
                 inputShape = inputShape,
                 isImeVisible = isImeVisible,
-                isConsoleCollapsed = true,
-                onExpandConsole = {
-                    activeEphemeralResponseId = null
-                    isConsoleCollapsed = false
-                },
                 attachedImage = uiState.attachedImage,
                 attachedFile = uiState.attachedFile,
                 selectedMode = uiState.selectedMode,
@@ -953,6 +949,7 @@ fun ChatScreen(
                 onStop = onStopGeneration,
                 onAttachFile = launchDocumentPicker,
                 onAttachPhoto = launchGalleryPicker,
+                onAttachCamera = launchCameraCapture,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
             )
         }
@@ -1333,8 +1330,6 @@ private fun TerminalInputBar(
     onValueChange: (TextFieldValue) -> Unit,
     inputShape: androidx.compose.ui.graphics.Shape,
     isImeVisible: Boolean,
-    isConsoleCollapsed: Boolean,
-    onExpandConsole: () -> Unit,
     attachedImage: AttachedImage?,
     attachedFile: AttachedFile?,
     selectedMode: ShellMode,
@@ -1345,8 +1340,12 @@ private fun TerminalInputBar(
     onStop: () -> Unit,
     onAttachFile: () -> Unit,
     onAttachPhoto: () -> Unit,
+    onAttachCamera: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showAttachMenu by remember { mutableStateOf(false) }
+    val hasAttachment = attachedFile != null || attachedImage != null
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1364,36 +1363,22 @@ private fun TerminalInputBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (isConsoleCollapsed) 2.dp else 12.dp,
+                    start = 12.dp,
                     end = 4.dp,
                     top = 4.dp,
                     bottom = 4.dp
                 )
         ) {
-            if (isConsoleCollapsed) {
-                IconButton(
-                    onClick = onExpandConsole,
-                    modifier = Modifier.testTag("expand_console_from_input_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowUp,
-                        contentDescription = "Развернуть консоль",
-                        tint = CyanElectric,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            } else {
-                Text(
-                    text = ">",
-                    style = TextStyle(
-                        fontFamily = JetBrainsMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = EmeraldOk
-                    )
+            Text(
+                text = ">",
+                style = TextStyle(
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = EmeraldOk
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
 
             Box(
                 contentAlignment = Alignment.CenterStart,
@@ -1444,28 +1429,83 @@ private fun TerminalInputBar(
                 )
             }
 
-            IconButton(
-                onClick = onAttachFile,
-                modifier = Modifier.testTag("chat_attach_file_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AttachFile,
-                    contentDescription = "Прикрепить файл (.md, .txt, .py, .docx, .pdf)",
-                    tint = if (attachedFile != null) CyanElectric else TextSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            IconButton(
-                onClick = onAttachPhoto,
-                modifier = Modifier.testTag("chat_attach_photo_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AddPhotoAlternate,
-                    contentDescription = "Прикрепить фото",
-                    tint = if (attachedImage != null) EmeraldOk else TextSecondary,
-                    modifier = Modifier.size(20.dp)
-                )
+            Box {
+                IconButton(
+                    onClick = { showAttachMenu = true },
+                    modifier = Modifier.testTag("chat_attach_menu_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.AttachFile,
+                            contentDescription = "Вложения: документ, галерея или камера",
+                            tint = if (hasAttachment) CyanElectric else TextSecondary,
+                            modifier = Modifier.size(21.dp)
+                        )
+                        if (hasAttachment) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(CyanElectric)
+                            )
+                        }
+                    }
+                }
+                DropdownMenu(
+                    expanded = showAttachMenu,
+                    onDismissRequest = { showAttachMenu = false },
+                    containerColor = ObsidianSurface
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Документ / Код (.md, .txt, .py)", color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Description,
+                                contentDescription = null,
+                                tint = CyanElectric,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showAttachMenu = false
+                            onAttachFile()
+                        },
+                        modifier = Modifier.testTag("attach_menu_document")
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Галерея (Vision)", color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.PhotoLibrary,
+                                contentDescription = null,
+                                tint = EmeraldOk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showAttachMenu = false
+                            onAttachPhoto()
+                        },
+                        modifier = Modifier.testTag("attach_menu_gallery")
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Камера (Vision)", color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.CameraAlt,
+                                contentDescription = null,
+                                tint = GoldAmber,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showAttachMenu = false
+                            onAttachCamera()
+                        },
+                        modifier = Modifier.testTag("attach_menu_camera")
+                    )
+                }
             }
 
             if (isSending || isSpeaking) {
@@ -1793,13 +1833,16 @@ private fun AttachedFilePreviewChip(
                     } else {
                         append("${file.text.length} симв.")
                     }
-                    if (file.truncated) append(" (обрезано)")
+                    when {
+                        file.trimmedForNCtx -> append(" • Файл обрезан под n_ctx")
+                        file.truncated -> append(" (обрезано)")
+                    }
                     if (file.parsedViaPc) append(" • PC Agent")
                 }
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (file.contextPercent >= 90) CoralError else if (file.contextPercent >= 70) GoldAmber else TextSecondary,
+                    color = if (file.trimmedForNCtx || file.contextPercent >= 90) CoralError else if (file.contextPercent >= 70) GoldAmber else TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

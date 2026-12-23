@@ -26,8 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -60,6 +62,7 @@ fun TelemetryStatusStrip(
     contextUsedTokens: Int = 0,
     contextMaxTokens: Int = 2048,
     isPcBackend: Boolean = false,
+    onClearHistory: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var showTokenDetails by remember { mutableStateOf(false) }
@@ -184,6 +187,25 @@ fun TelemetryStatusStrip(
                     color = if (isPcBackend) TextSecondary else ctxColor,
                     fontWeight = if (!isPcBackend && ctxPercent >= 70) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
+                )
+            }
+            if (showTokenDetails && !isPcBackend && ctxPercent >= 90 && onClearHistory != null) {
+                Text(
+                    text = "[Очистить]",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                    color = CoralError,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(CoralError.copy(alpha = 0.16f))
+                        .border(0.6.dp, CoralError.copy(alpha = 0.65f), RoundedCornerShape(5.dp))
+                        .clickable {
+                            onClearHistory()
+                            showTokenDetails = false
+                        }
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                        .testTag("telemetry_ctx_clear_button")
                 )
             }
         }

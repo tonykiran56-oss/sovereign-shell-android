@@ -16,8 +16,8 @@ android {
     applicationId = "com.sovereignshell.app"
     minSdk = 24
     targetSdk = 37
-    versionCode = 19
-    versionName = "10.8.0"
+    versionCode = 20
+    versionName = "10.9.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

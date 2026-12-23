@@ -168,7 +168,7 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
                 ChatMessage(
                     id = UUID.randomUUID().toString(),
                     role = "assistant",
-                    content = "Sovereign Shell v10.8 готов: динамический бюджет контекста (индикатор CTX вверху), SQLite FTS5 + BM25 для RAG, двусторонний канал PC Agent (27B / stdout) с проверкой версии и протокол Spatial HUD.",
+                    content = "Sovereign Shell v10.9 готов: 3-ступенчатая защита контекста (75% / 90% / 100%) с кнопкой [Очистить] в индикаторе CTX, объединённое меню вложений в строке ввода и чистый терминальный префикс >.",
                     mode = ShellMode.CHAT,
                     target = settings.targetBackend
                 )
@@ -881,6 +881,7 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
                 val fileCtxPercent = ((fileTokens * 100f) / nCtx.coerceAtLeast(1)).toInt().coerceIn(0, 100)
                 val wasTruncated = effectiveText.length < cappedRaw.length
 
+                val trimmedForNCtx = settingsSnapshot.targetBackend != TargetBackend.PC_AGENT && budget.trimmedForNCtx
                 AttachedFile(
                     fileName = FileAttachmentHelper.sanitizeFileName(fileName),
                     text = effectiveText,
@@ -888,7 +889,8 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
                     truncated = wasTruncated,
                     parsedViaPc = parsedViaPc,
                     estimatedTokens = fileTokens,
-                    contextPercent = fileCtxPercent
+                    contextPercent = fileCtxPercent,
+                    trimmedForNCtx = trimmedForNCtx
                 )
             }
 
@@ -896,7 +898,10 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
                 onSuccess = { attached ->
                     val statusSuffix = buildString {
                         append("~${attached.estimatedTokens} tok / ${attached.contextPercent}% ctx")
-                        if (attached.truncated) append(" (обрезано)")
+                        when {
+                            attached.trimmedForNCtx -> append(" • Файл обрезан под n_ctx")
+                            attached.truncated -> append(" (обрезано)")
+                        }
                         if (attached.parsedViaPc) append(" • ПК")
                     }
                     _uiState.update {
