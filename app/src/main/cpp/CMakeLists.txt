@@ -227,6 +227,7 @@ if(EXISTS "${VOSK_HEADER}" AND NOT "${VOSK_LIB}" STREQUAL "")
     add_library(vosk_prebuilt SHARED IMPORTED)
     set_target_properties(vosk_prebuilt PROPERTIES
         IMPORTED_LOCATION "${VOSK_LIB}"
+        IMPORTED_NO_SONAME TRUE
     )
     target_compile_definitions(sovereign_vosk PRIVATE SOVEREIGN_HAS_VOSK=1)
     target_include_directories(sovereign_vosk PRIVATE "${VOSK_DIR}/include")
