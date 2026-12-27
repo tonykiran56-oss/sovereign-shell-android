@@ -52,9 +52,9 @@
 GitHub Actions собирает APK по файлу `.github/workflows/android-build.yml`.
 Тесты: `./gradlew :app:testDebugUnitTest`
 
-## Support the project
+## Поддержать проект
 
-If you find Sovereign Shell useful and want to support development, you can send a tip in **TON** or **USDT (TON network)**:
+Если Sovereign Shell оказался полезным, вы можете поддержать разработку переводом в **TON** или **USDT (сеть TON)**:
 
 ```text
 UQA4nDcmshBgzv-wAUvqLz7OGmbenvJ2BYdcVUHQC_1_Bad6
