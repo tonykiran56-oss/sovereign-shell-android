@@ -1,5 +1,12 @@
 # Sovereign Shell для Android
 
+<p>
+  <img src="screenshots/1.jpg" width="250">
+  <img src="screenshots/2.jpg" width="250">
+  <img src="screenshots/3.jpg" width="250">
+</p>
+
+
 Локальный AI-ассистент на смартфоне: GGUF-модели работают прямо на устройстве через `llama.cpp`.
 Может подключаться к вашему ПК с Sovereign Shell для Windows.
 
