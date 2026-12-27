@@ -52,6 +52,13 @@
 GitHub Actions собирает APK по файлу `.github/workflows/android-build.yml`.
 Тесты: `./gradlew :app:testDebugUnitTest`
 
+## Support the project
+
+If you find Sovereign Shell useful and want to support development, you can send a tip in **TON** or **USDT (TON network)**:
+
+```text
+UQA4nDcmshBgzv-wAUvqLz7OGmbenvJ2BYdcVUHQC_1_Bad6
+```
 ## Лицензия
 
 Код проекта распространяется по лицензии Apache-2.0, см. [LICENSE](LICENSE).
