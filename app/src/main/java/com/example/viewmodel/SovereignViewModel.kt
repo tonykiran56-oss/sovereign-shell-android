@@ -232,7 +232,7 @@ class SovereignViewModel(application: Application) : AndroidViewModel(applicatio
                 ChatMessage(
                     id = UUID.randomUUID().toString(),
                     role = "assistant",
-                    content = "Sovereign Shell v11.5 готов: исправлена автоматическая рефлексия «Послесвечение» (актуальная проверка загрузки модели, бюджет 100 токенов, восстановление обрезанного JSON, диагностика Afterthought и защита KV-кэша).",
+                    content = "Sovereign Shell v11.6 готов. Изменения: сборка с проверкой офлайн-распознавания Vosk и поиск системных движков озвучки (TTS).",
                     mode = ShellMode.CHAT,
                     target = settings.targetBackend
                 )
