@@ -1,10 +1,15 @@
 # Sovereign Shell для Android
 
-<p>
-  <img src="screenshots/1.jpg" width="250">
-  <img src="screenshots/2.jpg" width="250">
-  <img src="screenshots/3.jpg" width="250">
+<p align="center">
+  <img src="screenshots/1.jpg" width="210" alt="Sovereign Shell screenshot 1">
+  <img src="screenshots/2.jpg" width="210" alt="Sovereign Shell screenshot 2">
+  <img src="screenshots/3.jpg" width="210" alt="Sovereign Shell screenshot 3">
+  <img src="screenshots/4.jpg" width="210" alt="Sovereign Shell screenshot 4">
+  <img src="screenshots/5.jpg" width="210" alt="Sovereign Shell screenshot 5">
+  <img src="screenshots/6.jpg" width="210" alt="Sovereign Shell screenshot 6">
+  <img src="screenshots/7.jpg" width="210" alt="Sovereign Shell screenshot 7">
 </p>
+
 
 
 Локальный AI-ассистент на смартфоне: GGUF-модели работают прямо на устройстве через `llama.cpp`.
